@@ -513,10 +513,6 @@ class Config
 
     CustomOptional<bool> SimulateWaitableObject { false };
 
-    // Standalone DX11 mesh LOD prototype (not connected to live rendering).
-    CustomOptional<int> Dx11MeshReductionPercent { 0 };
-    CustomOptional<float> Dx11MeshMaxError { 0.01f };
-
     CustomOptional<float, NoDefault> MipmapBiasOverride; // disabled by default
     CustomOptional<bool> MipmapBiasFixedOverride { false };
     CustomOptional<bool> MipmapBiasScaleOverride { false };

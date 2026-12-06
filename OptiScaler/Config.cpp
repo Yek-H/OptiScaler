@@ -683,19 +683,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             AnisotropyModifyMinMax.set_from_config(readBool("Anisotropy", "ModifyMinMax"));
         }
 
-        // DX11 Mesh LOD (standalone prototype)
-        {
-            auto percent = readInt("DX11MeshLOD", "TriangleReductionPercent");
-            if (!percent.has_value() || percent.value() < 0 || percent.value() > 90)
-                percent = 0;
-            Dx11MeshReductionPercent.set_from_config(percent);
-
-            auto error = readFloat("DX11MeshLOD", "MaxGeometryError");
-            if (!error.has_value() || !(error.value() > 0.0f && error.value() <= 1.0f))
-                error = 0.01f;
-            Dx11MeshMaxError.set_from_config(error);
-        }
-
         // Mipmap
         {
             if (auto setting = readFloat("Mipmap", "MipmapBiasOverride");
@@ -1920,14 +1907,6 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->AnisotropyModifyMinMax.value_for_config()).c_str());
         ini.SetValue("Anisotropy", "SkipPointFilter",
                      GetBoolValue(Instance()->AnisotropySkipPointFilter.value_for_config()).c_str());
-    }
-
-    // DX11 Mesh LOD (standalone prototype)
-    {
-        ini.SetValue("DX11MeshLOD", "TriangleReductionPercent",
-                     GetIntValue(Instance()->Dx11MeshReductionPercent.value_for_config()).c_str());
-        ini.SetValue("DX11MeshLOD", "MaxGeometryError",
-                     GetFloatValue(Instance()->Dx11MeshMaxError.value_for_config()).c_str());
     }
 
     // Mipmap
