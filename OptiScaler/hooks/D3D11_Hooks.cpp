@@ -535,6 +535,34 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
     return result;
 }
 
+static bool CanForcePointFiltering(ID3D11Device* device, D3D11_FILTER filter)
+{
+    // Only replace recognized standard interpolating or anisotropic filters.
+    // Existing point, comparison, minimum and maximum filters are preserved.
+    switch (filter)
+    {
+    case D3D11_FILTER_MIN_MAG_POINT_MIP_LINEAR:
+    case D3D11_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT:
+    case D3D11_FILTER_MIN_POINT_MAG_MIP_LINEAR:
+    case D3D11_FILTER_MIN_LINEAR_MAG_MIP_POINT:
+    case D3D11_FILTER_MIN_LINEAR_MAG_POINT_MIP_LINEAR:
+    case D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT:
+    case D3D11_FILTER_MIN_MAG_MIP_LINEAR:
+    case D3D11_FILTER_ANISOTROPIC:
+        break;
+    default:
+        return false;
+    }
+
+    // Do not apply the new override to D3D11-on-12 devices.
+    ID3D11On12Device* on12Device = nullptr;
+    const auto result = device->QueryInterface(IID_PPV_ARGS(&on12Device));
+    if (on12Device != nullptr)
+        on12Device->Release();
+
+    return result == E_NOINTERFACE;
+}
+
 VALIDATE_HOOK(hkCreateSamplerState, PFN_CreateSamplerState)
 static HRESULT hkCreateSamplerState(ID3D11Device* This, const D3D11_SAMPLER_DESC* pSamplerDesc,
                                     ID3D11SamplerState** ppSamplerState)
@@ -546,6 +574,19 @@ static HRESULT hkCreateSamplerState(ID3D11Device* This, const D3D11_SAMPLER_DESC
 
     D3D11_SAMPLER_DESC newDesc = *pSamplerDesc;
     SamplerOverrides::Apply(newDesc);
+
+    const bool forcePoint = Config::Instance()->ForcePointFiltering.value_or_default();
+    if (forcePoint && CanForcePointFiltering(This, newDesc.Filter))
+    {
+        D3D11_SAMPLER_DESC pointDesc = newDesc;
+        pointDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+        pointDesc.MaxAnisotropy = 1;
+
+        // Preserve the existing sampler override if the new filter is rejected.
+        const auto result = o_CreateSamplerState(This, &pointDesc, ppSamplerState);
+        if (SUCCEEDED(result))
+            return result;
+    }
 
     return o_CreateSamplerState(This, &newDesc, ppSamplerState);
 }

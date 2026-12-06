@@ -517,6 +517,7 @@ class Config
     CustomOptional<bool> MipmapBiasFixedOverride { false };
     CustomOptional<bool> MipmapBiasScaleOverride { false };
     CustomOptional<bool> MipmapBiasOverrideAll { false };
+    CustomOptional<bool> ForcePointFiltering { false };
 
     CustomOptional<int, NoDefault> AnisotropyOverride; // disabled by default
     CustomOptional<bool> OverrideShaderSampler { true };

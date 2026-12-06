@@ -698,6 +698,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             MipmapBiasFixedOverride.set_from_config(readBool("Mipmap", "MipmapBiasFixedOverride"));
             MipmapBiasScaleOverride.set_from_config(readBool("Mipmap", "MipmapBiasScaleOverride"));
             MipmapBiasOverrideAll.set_from_config(readBool("Mipmap", "MipmapBiasOverrideAll"));
+            ForcePointFiltering.set_from_config(readBool("Mipmap", "ForcePointFiltering"));
         }
 
         // Process Filter
@@ -1919,6 +1920,8 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->MipmapBiasFixedOverride.value_for_config()).c_str());
         ini.SetValue("Mipmap", "MipmapBiasScaleOverride",
                      GetBoolValue(Instance()->MipmapBiasScaleOverride.value_for_config()).c_str());
+        ini.SetValue("Mipmap", "ForcePointFiltering",
+                     GetBoolValue(Instance()->ForcePointFiltering.value_for_config()).c_str());
     }
 
     // Process Filter
