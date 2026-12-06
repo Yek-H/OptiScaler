@@ -127,18 +127,6 @@ static void HookToDeviceLocal(ID3D11Device* InDevice)
 
     HookD3D11DeviceRelease(InDevice);
 
-    // The existing DX11 context hooks also provide the graphics draw entry points.
-    // Install them for native DX11 only when draw reduction is explicitly enabled.
-    if (Config::Instance()->Dx11DrawReductionPercent.value_or_default() > 0)
-    {
-        ID3D11On12Device* interopDevice = nullptr;
-        const auto result = InDevice->QueryInterface(IID_PPV_ARGS(&interopDevice));
-        if (interopDevice != nullptr)
-            interopDevice->Release();
-        if (result == E_NOINTERFACE)
-            ResTrack_Dx11::HookDevice(InDevice);
-    }
-
     if (o_CreateSamplerState != nullptr)
         return;
 

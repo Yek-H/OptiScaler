@@ -524,9 +524,6 @@ class Config
     CustomOptional<bool> AnisotropyModifyMinMax { true };
     CustomOptional<bool> AnisotropySkipPointFilter { true };
 
-    // Native DX11 graphics draw-call reduction (0 = disabled).
-    CustomOptional<int> Dx11DrawReductionPercent { 0 };
-
     CustomOptional<int, NoDefault> RoundInternalResolution; // disabled by default
 
     CustomOptional<int, NoDefault> SkipFirstFrames; // disabled by default

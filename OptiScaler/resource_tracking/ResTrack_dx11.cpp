@@ -5,7 +5,6 @@
 #include <State.h>
 
 #include <detours/detours.h>
-#include <d3d11on12.h>
 
 #include <algorithm>
 #include <array>
@@ -67,50 +66,6 @@ PFN_DispatchIndirect o_DispatchIndirect = nullptr;
 PVOID g_hookedOMSetRenderTargetsAddress = nullptr;
 
 constexpr UINT BASELINE_PS_SRV_SLOTS = 16;
-
-// Evenly distribute the requested percentage over eligible draw calls rather than
-// guessing object types from geometry or shader state.
-std::atomic<uint64_t> g_drawReductionSequence { 0 };
-
-constexpr bool ReduceDrawAt(uint64_t sequence, unsigned percent)
-{
-    const auto position = sequence % 100;
-    return (position + 1) * percent / 100 != position * percent / 100;
-}
-
-static_assert(!ReduceDrawAt(0, 0));
-static_assert(ReduceDrawAt(0, 100));
-static_assert(!ReduceDrawAt(0, 50) && ReduceDrawAt(1, 50));
-
-bool ShouldReduceDraw(ID3D11DeviceContext* context)
-{
-    // This option is read once; changes take effect on the next process launch.
-    static const int percent = Config::Instance()->Dx11DrawReductionPercent.value_or_default();
-    if (percent <= 0 || context == nullptr || ResTrack_Dx11::InternalCallActive() ||
-        State::Instance().isShuttingDown)
-        return false;
-
-    // A runtime method may be shared across context implementations. Never filter
-    // D3D11On12 or a context whose native API cannot be confirmed.
-    ID3D11Device* device = nullptr;
-    context->GetDevice(&device);
-    if (device == nullptr)
-        return false;
-
-    ID3D11On12Device* interopDevice = nullptr;
-    const auto result = device->QueryInterface(IID_PPV_ARGS(&interopDevice));
-    if (interopDevice != nullptr)
-        interopDevice->Release();
-    device->Release();
-    if (result != E_NOINTERFACE)
-        return false;
-
-    if (percent >= 100)
-        return true;
-
-    return ReduceDrawAt(g_drawReductionSequence.fetch_add(1, std::memory_order_relaxed),
-                        static_cast<unsigned>(percent));
-}
 
 size_t StageIndex(Dx11ShaderStage stage) { return static_cast<size_t>(stage); }
 
@@ -213,9 +168,6 @@ void STDMETHODCALLTYPE hkOMSetRenderTargetsAndUnorderedAccessViews(
 
 void STDMETHODCALLTYPE hkDraw(ID3D11DeviceContext* This, UINT VertexCount, UINT StartVertexLocation)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_Draw(This, VertexCount, StartVertexLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -223,9 +175,6 @@ void STDMETHODCALLTYPE hkDraw(ID3D11DeviceContext* This, UINT VertexCount, UINT 
 void STDMETHODCALLTYPE hkDrawIndexed(ID3D11DeviceContext* This, UINT IndexCount, UINT StartIndexLocation,
                                      INT BaseVertexLocation)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawIndexed(This, IndexCount, StartIndexLocation, BaseVertexLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
 }
@@ -233,9 +182,6 @@ void STDMETHODCALLTYPE hkDrawIndexed(ID3D11DeviceContext* This, UINT IndexCount,
 void STDMETHODCALLTYPE hkDrawInstanced(ID3D11DeviceContext* This, UINT VertexCountPerInstance, UINT InstanceCount,
                                        UINT StartVertexLocation, UINT StartInstanceLocation)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawInstanced(This, VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -244,9 +190,6 @@ void STDMETHODCALLTYPE hkDrawIndexedInstanced(ID3D11DeviceContext* This, UINT In
                                               UINT StartIndexLocation, INT BaseVertexLocation,
                                               UINT StartInstanceLocation)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawIndexedInstanced(This, IndexCountPerInstance, InstanceCount, StartIndexLocation, BaseVertexLocation,
                            StartInstanceLocation);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
@@ -254,9 +197,6 @@ void STDMETHODCALLTYPE hkDrawIndexedInstanced(ID3D11DeviceContext* This, UINT In
 
 void STDMETHODCALLTYPE hkDrawAuto(ID3D11DeviceContext* This)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawAuto(This);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
@@ -264,9 +204,6 @@ void STDMETHODCALLTYPE hkDrawAuto(ID3D11DeviceContext* This)
 void STDMETHODCALLTYPE hkDrawIndexedInstancedIndirect(ID3D11DeviceContext* This, ID3D11Buffer* pBufferForArgs,
                                                       UINT AlignedByteOffsetForArgs)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawIndexedInstancedIndirect(This, pBufferForArgs, AlignedByteOffsetForArgs);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawIndexedInstanced);
 }
@@ -274,9 +211,6 @@ void STDMETHODCALLTYPE hkDrawIndexedInstancedIndirect(ID3D11DeviceContext* This,
 void STDMETHODCALLTYPE hkDrawInstancedIndirect(ID3D11DeviceContext* This, ID3D11Buffer* pBufferForArgs,
                                                UINT AlignedByteOffsetForArgs)
 {
-    if (ShouldReduceDraw(This))
-        return;
-
     o_DrawInstancedIndirect(This, pBufferForArgs, AlignedByteOffsetForArgs);
     ResTrack_Dx11::ProcessCandidates(This, Dx11CaptureInfo::DrawInstanced);
 }
