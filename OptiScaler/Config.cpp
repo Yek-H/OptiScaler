@@ -700,6 +700,14 @@ bool Config::Reload(std::filesystem::path iniPath)
             MipmapBiasOverrideAll.set_from_config(readBool("Mipmap", "MipmapBiasOverrideAll"));
         }
 
+        // Native DX11 draw reduction
+        {
+            auto setting = readInt("DX11Rendering", "DrawReductionPercent");
+            if (setting.has_value() && (setting.value() < 0 || setting.value() > 100))
+                setting.reset();
+            Dx11DrawReductionPercent.set_from_config(setting);
+        }
+
         // Process Filter
         {
             ProcessExclusionList.set_from_config(readWString("ProcessFilter", "ProcessExclusionList", true));
@@ -1919,6 +1927,12 @@ bool Config::SaveIni()
                      GetBoolValue(Instance()->MipmapBiasFixedOverride.value_for_config()).c_str());
         ini.SetValue("Mipmap", "MipmapBiasScaleOverride",
                      GetBoolValue(Instance()->MipmapBiasScaleOverride.value_for_config()).c_str());
+    }
+
+    // Native DX11 draw reduction
+    {
+        ini.SetValue("DX11Rendering", "DrawReductionPercent",
+                     GetIntValue(Instance()->Dx11DrawReductionPercent.value_for_config()).c_str());
     }
 
     // Process Filter
